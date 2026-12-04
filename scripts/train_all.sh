@@ -2,7 +2,7 @@
 # Train the 6 ACT models (3 tasks x 2 embodiments) on the policy view of each dataset (embodiment-free
 # images + canonical EE state/action). Two trainings share the GPU at a time. Models -> out/models/.
 cd "$(dirname "$0")/.."
-STEPS=${STEPS:-20000}
+STEPS=${STEPS:-15000}
 mkdir -p out/policy out/models out/logs
 train() {  # $1 robot (dk1|so101), $2 task
   local name=act_$1_$2 src=out/$1_common_$2 view=out/policy/$1_$2

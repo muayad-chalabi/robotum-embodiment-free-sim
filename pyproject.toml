@@ -1,9 +1,26 @@
 [project]
 name = "robotum-sim"
 version = "0.1.0"
-description = "Bimanual DK-1 / SO-101 MuJoCo sim + embodiment-free observation pipeline (embomask)"
-requires-python = ">=3.10"
-dependencies = ["mujoco>=3.3", "mink>=1.3", "numpy", "opencv-python-headless", "pyyaml"]
+description = "Bimanual DK-1 / SO-101 MuJoCo sim, scripted experts, and embomask: an embodiment-free observation pipeline for cross-embodiment policies"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "lerobot==0.4.4",
+    "mujoco==3.15.0",
+    "mink==1.3.0",
+    "numpy>=1.26",
+    "opencv-python-headless>=4.9",
+    "av>=14",
+    "pyyaml",
+    "pandas",
+    "matplotlib",
+    "cma",
+    "trimesh",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
 
 [build-system]
 requires = ["setuptools>=64"]
@@ -11,3 +28,6 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 include = ["robotum_sim*", "embomask*"]
+
+[tool.setuptools.package-data]
+"*" = ["*.xml", "*.yaml", "*.json", "*.obj", "*.stl", "LICENSE", "README.md"]

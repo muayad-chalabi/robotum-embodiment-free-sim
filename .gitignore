@@ -3,3 +3,5 @@ out/
 work/
 __pycache__/
 *.egg-info/
+CLAUDE.md
+.pytest_cache/
