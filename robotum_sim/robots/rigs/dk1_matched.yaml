@@ -1,0 +1,32 @@
+# Real DK-1 bimanual rig (RoboTUM/test-dk1-cube-stacking-ar). World = task frame: origin on the table top
+# in front of the arms, x right (as seen from the head cam), y away from the head cam, z up.
+# Head-cam pose and arm-base poses fitted with scripts/silhouette_calibrate.py on 2026-12-04
+# (FK silhouettes vs plate-difference masks, 36 frames, IoU 0.43 limited by mask noise). Replace with the
+# ChArUco calibration (vault: Calibration Plan) once available.
+name: dk1_matched
+robot: dk1
+table:
+  size: [1.4, 1.0]
+  center: [0.0, 0.0]
+  height: 0.75
+arms:
+  left:
+    pos: [-0.282, -0.4432, 0.0098]
+    yaw_deg: 90.24
+  right:
+    pos: [0.3515, -0.3894, 0.0098]
+    yaw_deg: 99.55
+cameras:
+  head:
+    intrinsics: calib_head.json
+    pos: [0.0161, -0.5115, 0.5546]
+    lookat: [0.0428, 0.0558, 0.0]
+    R_world_cv:
+    - [0.998101, 0.0516, 0.033651]
+    - [0.012058, -0.699322, 0.714705]
+    - [0.060412, -0.712942, -0.698616]
+  left_wrist: {intrinsics: calib_left_wrist.json, arm: left}
+  right_wrist: {intrinsics: calib_right_wrist.json, arm: right}
+workspace:
+  x: [-0.25, 0.25]
+  y: [-0.12, 0.15]

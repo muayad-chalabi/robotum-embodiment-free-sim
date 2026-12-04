@@ -1,0 +1,12 @@
+# Bimanual SO-101 rig. PLACEHOLDER geometry until the real rig is measured.
+name: so101_matched
+robot: so101
+table: {size: [1.2, 0.8], center: [0.0, 0.0], height: 0.75}
+arms:
+  left:  {pos: [-0.16, -0.20, 0.0], yaw_deg: 90}
+  right: {pos: [0.16, -0.20, 0.0], yaw_deg: 90}
+cameras:
+  head: {intrinsics: calib_head.json, pos: [0.0, -0.45, 0.60], lookat: [0.0, 0.10, 0.0]}
+  left_wrist: {intrinsics: calib_left_wrist.json, arm: left}
+  right_wrist: {intrinsics: calib_right_wrist.json, arm: right}
+workspace: {x: [-0.15, 0.15], y: [-0.06, 0.08]}

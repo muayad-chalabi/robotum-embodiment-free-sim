@@ -1,0 +1,13 @@
+# "Common stage" for cross-embodiment experiments: table, head camera, lenses, lighting, objects and
+# workspace are identical for DK-1 and SO-101; only the arms (and their base poses) differ.
+name: dk1_common
+robot: dk1
+table: {size: [1.4, 1.0], center: [0.0, 0.0], height: 0.75}
+arms:
+  left:  {pos: [-0.25, -0.28, 0.0], yaw_deg: 90}
+  right: {pos: [0.25, -0.28, 0.0], yaw_deg: 90}
+cameras:
+  head: {intrinsics: calib_head.json, pos: [0.0, -0.62, 0.70], lookat: [0.0, 0.05, 0.0]}
+  left_wrist: {intrinsics: calib_left_wrist.json, arm: left}
+  right_wrist: {intrinsics: calib_right_wrist.json, arm: right}
+workspace: {x: [-0.18, 0.18], y: [-0.05, 0.05], max_lift: 0.10}

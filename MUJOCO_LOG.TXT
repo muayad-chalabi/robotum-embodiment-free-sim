@@ -1,0 +1,10 @@
+WARNING Fri Dec  4 12:01:46 2026: Attach conflict when attaching 'so101' to 'so101_common', policy is 'warning'
+timestep: parent has 0.002 (default), child has 0.005, keeping parent value
+iterations: parent has 100 (default), child has 10, keeping parent value
+ls_iterations: parent has 50 (default), child has 20, keeping parent value
+
+WARNING Fri Dec  4 12:01:46 2026: Attach conflict when attaching 'so101' to 'so101_common', policy is 'warning'
+timestep: parent has 0.002 (default), child has 0.005, keeping parent value
+iterations: parent has 100 (default), child has 10, keeping parent value
+ls_iterations: parent has 50 (default), child has 20, keeping parent value
+

@@ -1,0 +1,13 @@
+[project]
+name = "robotum-sim"
+version = "0.1.0"
+description = "Bimanual DK-1 / SO-101 MuJoCo sim + embodiment-free observation pipeline (embomask)"
+requires-python = ">=3.10"
+dependencies = ["mujoco>=3.3", "mink>=1.3", "numpy", "opencv-python-headless", "pyyaml"]
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["robotum_sim*", "embomask*"]
