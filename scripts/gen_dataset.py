@@ -12,9 +12,10 @@ from pathlib import Path
 
 import numpy as np
 
+from embomask.pipeline import EmbodimentMasker
 from robotum_sim.cameras.calib import scene_calibration
 from robotum_sim.env import FPS, BimanualEnv
-from robotum_sim.record.lerobot_writer import EpisodeWriter
+from robotum_sim.record.lerobot_writer import EMBFREE, EpisodeWriter
 from robotum_sim.record.sidecar import Sidecar
 from robotum_sim.render.multipass import SceneRenderer
 from robotum_sim.render.postfx import PostFX
@@ -40,6 +41,8 @@ def main():
     ap.add_argument("--depth", action="store_true", help="also store depth GT (~200 MB per episode)")
     ap.add_argument("--dr", type=float, default=1.0, help="domain randomisation strength")
     ap.add_argument("--overwrite", action="store_true")
+    ap.add_argument("--n-test", type=int, default=10, help="last N episodes form the test split")
+    ap.add_argument("--no-embfree", action="store_true", help="skip the inline embomask streams")
     args = ap.parse_args()
     out = Path(args.out)
     if out.exists() and args.overwrite:
@@ -50,8 +53,9 @@ def main():
     env = BimanualEnv(args.rig, TASKS[args.task], seed=args.seed0)
     cams = list(env.rig["cameras"])
     names = [f"{s}_{n}.pos" for s in ("left", "right") for n in env.robot.state_names]
+    embfree = not args.no_embfree
     writer = EpisodeWriter(out, args.repo_id or f"local/{out.name}", cams, names,
-                           robot_type=f"bi_{env.robot.name}_sim", fps=FPS)
+                           robot_type=f"bi_{env.robot.name}_sim", fps=FPS, embfree=embfree)
     seed, ok, tried, t_start = args.seed0, 0, 0, time.time()
     while ok < args.n:
         if free_gb(out) < MIN_FREE_GB:
@@ -67,9 +71,16 @@ def main():
         side = Sidecar(out, writer.num_episodes, cams, gt, depth=args.depth)
         pending = {}
 
+        calib = scene_calibration(env.scene)
+        # embomask runs online, exactly as at deployment: only RGB + joint state + calibration
+        em = EmbodimentMasker(calib) if embfree else None
+
         def on_obs(obs):
             r = ren.render(seg=True, depth=gt and args.depth, robot_free=gt)
             pending["img"] = {c: fx(r[c]["rgb"], env.t, k) for k, c in enumerate(cams)}
+            if em is not None:
+                ef = em.step(dict(pending["img"]), obs["state"])["images"]
+                pending["img"].update({c + EMBFREE: ef[c] for c in cams})
             pending["free"] = {c: fx(r[c]["robot_free"], env.t, k) for k, c in enumerate(cams)} if gt else None
             pending["r"] = r
 
@@ -77,10 +88,11 @@ def main():
             writer.add(pending["img"], obs, act, env.task.instruction)
             side.add(pending["r"], pending["free"])
 
-        calib = scene_calibration(env.scene)
         expert = env.task.expert(env, np.random.default_rng((seed, 11)))
         steps = expert.run(on_step=on_step, on_obs=on_obs)
         ren.close()
+        if em is not None:
+            em.close()
         success = env.task.success(env)
         tried += 1
         if success:
@@ -99,6 +111,11 @@ def main():
             print(f"seed {seed}: failed, discarded", flush=True)
         seed += 1
     writer.finalize()
+    # train/test split (last n_test episodes are test; their seeds are used for policy evaluation)
+    info_p = out / "meta" / "info.json"
+    info = json.loads(info_p.read_text())
+    info["splits"] = {"train": f"0:{max(ok - args.n_test, 0)}", "test": f"{max(ok - args.n_test, 0)}:{ok}"}
+    info_p.write_text(json.dumps(info, indent=4))
     json.dump(dict(rig=args.rig, task=args.task, episodes=ok, tried=tried, seed0=args.seed0, dr=args.dr,
                    gt_frac=args.gt_frac, wall_s=time.time() - t_start),
               open(out / "sim" / "generation.json", "w"), indent=1)

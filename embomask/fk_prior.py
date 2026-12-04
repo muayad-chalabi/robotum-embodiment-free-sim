@@ -22,7 +22,9 @@ class FKPrior:
         self.opt = mujoco.MjvOption()
         self.opt.geomgroup[:] = 0
         self.opt.geomgroup[ROBOT_GROUP] = 1
-        self.rigs = {n: FisheyeRig(m, c.kb.scaled(scale) if scale != 1 else c.kb) for n, c in calib.cams.items()}
+        # masks need no anti-aliasing: render the pinhole canvas without oversampling
+        self.rigs = {n: FisheyeRig(m, c.kb.scaled(scale) if scale != 1 else c.kb, oversample=1.0)
+                     for n, c in calib.cams.items()}
         self.body = {n: m.body(f"{c.arm}/{c.body}").id for n, c in calib.cams.items() if c.arm is not None}
 
     def set_state(self, state: np.ndarray):

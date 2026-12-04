@@ -18,6 +18,10 @@ class LeRobotReader:
         self.fps = self.info["fps"]
 
     @property
+    def tasks_df(self):
+        return pd.read_parquet(self.root / "meta/tasks.parquet")
+
+    @property
     def cams(self):
         return [k.split(".")[-1] for k, v in self.info["features"].items() if v["dtype"] == "video"]
 
@@ -31,20 +35,29 @@ class LeRobotReader:
         idx = np.nonzero(self.df["episode_index"].values == ep)[0]
         return int(idx[0]), int(idx[-1]) + 1
 
+    def video_files(self, cam: str) -> list[Path]:
+        """All video files of a camera in global frame order (LeRobot v3 rolls over to new files)."""
+        return sorted((self.root / f"videos/observation.images.{cam}").glob("chunk-*/file-*.mp4"))
+
     def video_path(self, cam: str) -> str:
-        # assumes a single chunk/file per camera (true for the small datasets used here)
-        return str(self.root / f"videos/observation.images.{cam}/chunk-000/file-000.mp4")
+        return str(self.video_files(cam)[0])
+
+    def iter_frames(self, cam: str):
+        """Yield every frame of a camera as RGB uint8, in global frame-index order, streaming."""
+        for p in self.video_files(cam):
+            with av.open(str(p)) as c:
+                s = c.streams.video[0]
+                s.thread_type = "AUTO"
+                for f in c.decode(s):
+                    yield f.to_ndarray(format="rgb24")
 
     def frames(self, cam: str, indices) -> dict[int, np.ndarray]:
         """Decode the given global frame indices as RGB uint8."""
         want = set(int(i) for i in indices)
         out, last = {}, max(want)
-        with av.open(self.video_path(cam)) as c:
-            s = c.streams.video[0]
-            s.thread_type = "AUTO"
-            for i, f in enumerate(c.decode(s)):
-                if i in want:
-                    out[i] = f.to_ndarray(format="rgb24")
-                if i >= last:
-                    break
+        for i, f in enumerate(self.iter_frames(cam)):
+            if i in want:
+                out[i] = f
+            if i >= last:
+                break
         return out

@@ -20,10 +20,14 @@ from embomask.overlay import VirtualGripper
 
 
 class EmbodimentMasker:
-    def __init__(self, calib, prior_scale: float = 0.5, dilate_px: int = 5, overlay: bool = True,
-                 refine=None, inpaint=pushpull_fill, overlay_scale: float = 0.5):
+    def __init__(self, calib, prior_scale: float = 0.375, dilate_px: int = 5, overlay: bool = True,
+                 refine=None, inpaint=pushpull_fill, overlay_scale: float = 0.375, work_scale: float = 0.5):
+        """work_scale < 1 resizes the input images first and runs every stage at that resolution
+        (output at that resolution too); prior/overlay scales are relative to the full camera resolution."""
         self.calib = calib if isinstance(calib, RigCalibration) else RigCalibration.load(calib)
+        self.work_scale = work_scale
         self.fk = FKPrior(self.calib, scale=prior_scale)
+        dilate_px = max(1, round(dilate_px * work_scale)) if dilate_px else 0
         self.dilate = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * dilate_px + 1,) * 2) if dilate_px else None
         self.refine, self.inpaint = refine, inpaint
         self.static = {n for n, c in self.calib.cams.items() if c.arm is None}
@@ -56,6 +60,9 @@ class EmbodimentMasker:
         """images: cam -> RGB uint8 (H, W, 3); state: native joint state (as in the dataset)."""
         timings = {}
         t0 = time.perf_counter()
+        if self.work_scale != 1.0:
+            images = {n: cv2.resize(im, None, fx=self.work_scale, fy=self.work_scale, interpolation=cv2.INTER_AREA)
+                      for n, im in images.items()}
         robot = self.masks(images, state, timings)
         t = time.perf_counter()
         out = {}

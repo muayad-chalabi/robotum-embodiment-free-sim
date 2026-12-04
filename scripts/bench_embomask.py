@@ -14,12 +14,13 @@ ap.add_argument("--data", default="out/dev_dk1_stack")
 ap.add_argument("--calib", default="out/dev_dk1_stack/sim/episode_000000/calib.yaml")
 ap.add_argument("--n", type=int, default=60)
 ap.add_argument("--no-overlay", action="store_true")
+ap.add_argument("--work-scale", type=float, default=1.0)
 args = ap.parse_args()
 R = LeRobotReader(args.data)
 S = R.column()
 idx = list(range(args.n))
 fr = {c: R.frames(c, idx) for c in R.cams}
-em = EmbodimentMasker(args.calib, overlay=not args.no_overlay)
+em = EmbodimentMasker(args.calib, overlay=not args.no_overlay, work_scale=args.work_scale)
 tim = [em.step({c: fr[c][i] for c in R.cams}, S[i])["timings"] for i in idx]
 for k in tim[0]:
     v = np.array([t[k] for t in tim[10:]]) * 1000

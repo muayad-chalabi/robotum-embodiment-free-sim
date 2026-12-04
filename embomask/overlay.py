@@ -49,7 +49,8 @@ class VirtualGripper:
         """cams: name -> KBCamera (full-resolution lens models)."""
         self.m = _model()
         self.d = mujoco.MjData(self.m)
-        self.rigs = {n: FisheyeRig(self.m, kb.scaled(scale) if scale != 1 else kb) for n, kb in cams.items()}
+        self.rigs = {n: FisheyeRig(self.m, kb.scaled(scale) if scale != 1 else kb, oversample=1.0)
+                     for n, kb in cams.items()}
         self.mocap = {self.m.body(i).name: self.m.body_mocapid[i] for i in range(self.m.nbody) if self.m.body_mocapid[i] >= 0}
 
     def set_pose(self, tcp: dict):
