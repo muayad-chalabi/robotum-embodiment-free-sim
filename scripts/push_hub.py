@@ -100,9 +100,12 @@ def main():
     ap.add_argument("--datasets", action="store_true")
     ap.add_argument("--models", action="store_true")
     ap.add_argument("--private", action="store_true")
+    ap.add_argument("--only", nargs="*", help="dataset dir names to include, e.g. dk1_common_stack_cubes")
     args = ap.parse_args()
     api = HfApi()
     for rig_dir in sorted(Path("out").glob("*_common_*")):
+        if args.only and rig_dir.name not in args.only:
+            continue
         robot, task = rig_dir.name.split("_common_")
         ds_repo = f"{args.user}/robotum-sim-{robot}-{task.replace('_', '-')}"
         if args.datasets:
