@@ -75,6 +75,12 @@ class PegInsertion(Task):
         depth, lat = self.insertion(env)
         return bool(depth > 0.02 and lat < HOLE)
 
+    def stages(self, env) -> dict:
+        (_, ps), (_, pp) = env.body_pose("socket"), env.body_pose("peg")
+        depth, lat = self.insertion(env)
+        return {"socket_lifted": ps[2] > OUTER + 0.02, "peg_lifted": pp[2] > PEG_HALF + 0.02,
+                "tip_at_mouth": bool(depth > -0.02 and lat < 0.02), "success": self.success(env)}
+
     def expert(self, env, rng):
         return InsertExpert(env, rng, self)
 

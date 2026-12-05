@@ -26,7 +26,7 @@ def main():
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    res, timing = {}, []
+    res, timing, stages = {}, [], {}
     for tr in ROBOTS:
         for task in TASKS:
             p = Path(args.eval) / f"act_{tr}_{task}.json"
@@ -37,6 +37,7 @@ def main():
             for rig, sr in d["success_rate"].items():
                 ex = rig.split("_")[0]
                 res[(tr, task, ex)] = (sr, n[rig])
+                stages[(tr, task, ex)] = d.get("stage_rates", {}).get(rig, {})
             timing.append(d["timing_ms_median"])
     rows = ["| task | trained on | in-embodiment | zero-shot on other robot |", "|---|---|---|---|"]
     for task in TASKS:
@@ -52,12 +53,38 @@ def main():
     rows.append(f"| **mean** | | **{mean_in:.0%}** | **{mean_zs:.0%}** |")
     tim = {k: float(np.median([t[k] for t in timing])) for k in timing[0]} if timing else {}
     md = "\n".join(rows)
+    # ablation: head camera only (no wrist cameras), bar lift
+    abl = {}
+    for tr in ROBOTS:
+        p = Path(args.eval) / "ablation" / f"act_{tr}_bar_lift_headonly.json"
+        if p.exists():
+            abl[tr] = json.loads(p.read_text())["success_rate"]
+    if abl:
+        md += ("\n\n**Ablation, bar lift: all 3 cameras vs head camera only** (success, in-embodiment / zero-shot):\n\n"
+               "| trained on | cameras | in-embodiment | zero-shot |\n|---|---|---|---|\n")
+        for tr in ROBOTS:
+            ex = [r for r in ROBOTS if r != tr][0]
+            if (tr, "bar_lift", tr) in res:
+                md += (f"| {NAME[tr]} | head + 2 wrists | {res[(tr, 'bar_lift', tr)][0]:.0%} | "
+                       f"{res[(tr, 'bar_lift', ex)][0]:.0%} |\n")
+            if tr in abl:
+                md += (f"| {NAME[tr]} | head only | {abl[tr][tr + '_common']:.0%} | {abl[tr][ex + '_common']:.0%} |\n")
+    # stage-wise progress: share of the 10 test scenes in which each stage was reached
+    md += "\n\n**Stage-wise progress** (share of test scenes in which a stage was reached; in → zero-shot):\n\n"
+    md += "| task | trained on | stage | in-embodiment | zero-shot |\n|---|---|---|---|---|\n"
+    for task in TASKS:
+        for tr in ROBOTS:
+            ex = [r for r in ROBOTS if r != tr][0]
+            for k, v in stages.get((tr, task, tr), {}).items():
+                z = stages.get((tr, task, ex), {}).get(k, float("nan"))
+                md += f"| {NAME[task]} | {NAME[tr]} | {k} | {v:.0%} | {z:.0%} |\n"
     if tim:
         md += (f"\n\nMedian per-step latency in the eval loop (embomask + ACT, 3 cameras): "
                f"{tim.get('embomask', 0) + tim.get('policy', 0):.0f} ms "
                f"(embomask {tim.get('embomask', 0):.0f} ms, ACT {tim.get('policy', 0):.1f} ms).")
     (out / "results.md").write_text(md + "\n")
-    json.dump(dict(results={f"{a}|{b}|{c}": v for (a, b, c), v in res.items()}, mean_in_embodiment=mean_in,
+    json.dump(dict(results={f"{a}|{b}|{c}": v for (a, b, c), v in res.items()},
+                   stages={f"{a}|{b}|{c}": v for (a, b, c), v in stages.items()}, mean_in_embodiment=mean_in,
                    mean_zero_shot=mean_zs, timing_ms=tim), open(out / "results.json", "w"), indent=1)
 
     # chart: small multiples, one panel per training embodiment

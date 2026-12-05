@@ -57,6 +57,14 @@ class StackCubes(Task):
         released = all(np.linalg.norm(env.tcp_pose(s)[1] - pb) > 0.03 for s in SIDES)
         return bool(on_top and a_down and released)
 
+    def stages(self, env) -> dict:
+        """Progress predicates (evaluated every step; a stage counts once reached)."""
+        (_, pa), (_, pb) = env.body_pose("A"), env.body_pose("B")
+        return {"A_lifted": pa[2] > self.size["A"] / 2 + 0.02,
+                "B_lifted": pb[2] > self.size["B"] / 2 + 0.02,
+                "A_at_spot": bool(np.linalg.norm(pa[:2] - self.spot) < 0.03 and abs(pa[2] - self.size["A"] / 2) < 0.006),
+                "success": self.success(env)}
+
     def expert(self, env, rng):
         return StackExpert(env, rng, self)
 

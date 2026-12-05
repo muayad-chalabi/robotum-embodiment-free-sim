@@ -42,6 +42,11 @@ class BarLift(Task):
         _, p = env.body_pose("bar")
         return bool(p[2] > self.rest_z + 0.04 and self.tilt(env) < np.radians(10))
 
+    def stages(self, env) -> dict:
+        _, p = env.body_pose("bar")
+        return {"lifted_2cm": p[2] > self.rest_z + 0.02, "lifted_4cm": p[2] > self.rest_z + 0.04,
+                "success": self.success(env)}
+
     def expert(self, env, rng):
         return LiftExpert(env, rng, self)
 

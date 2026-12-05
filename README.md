@@ -6,13 +6,15 @@ real-time pipeline that removes the robot from camera images and draws a generic
 place. Policies trained on these *embodiment-free* observations, with actions in a shared end-effector space,
 can be executed on a robot they were never trained on.
 
-**Result:** see [Results](#results). ACT policies are trained on one robot and evaluated closed-loop on both:
-in-embodiment and **zero-shot cross-embodiment**.
+**Result (sim):** mean success 23 % in-embodiment vs 7 % zero-shot over 3 tasks × 2 robots. On bar lift the
+SO-101-trained policy transfers zero-shot to DK-1 at 40 % (vs 50 % in-embodiment). The main remaining leak is
+the robot-specific wrist-camera mount: a head-camera-only ablation raises DK-1→SO-101 transfer from 0 % to
+30 %. Details in [Results](#results).
 
 | | |
 |---|---|
 | Datasets (HF, public) | `muacha/robotum-sim-{dk1,so101}-{stack-cubes,bar-lift,peg-insertion}` — 60 episodes each (50 train / 10 test) |
-| Models (HF, public) | `muacha/robotum-act-{dk1,so101}-{stack-cubes,bar-lift,peg-insertion}` |
+| Models (HF, public) | `muacha/robotum-act-{dk1,so101}-{stack-cubes,bar-lift,peg-insertion}` (stacking: 30k steps, others 15k) |
 | Inference | `scripts/run_real.py` — embomask + ACT + IK at ≥ 10 Hz with 3 cameras (RTX A3000 laptop GPU) |
 
 ![results](docs/results.png)
@@ -112,9 +114,15 @@ The full pipeline that produced the published datasets, models and results:
 | step | command | time (RTX A3000 laptop) |
 |---|---|---|
 | 1. datasets (6 × 60 episodes, raw + embodiment-free streams, GT) | `./scripts/gen_all.sh` | ~3.5 h (3 parallel lanes) |
-| 2. policy views + 6 ACT models (15k steps, batch 16) | `./scripts/train_all.sh` | ~3 h (2 trainings share the GPU) |
+| 2. policy views + 6 ACT models (15k steps, batch 16) | `./scripts/train_all.sh` | ~6 h (2 trainings share the GPU) |
 | 3. closed-loop evaluation, 10 test scenes × 2 robots per model + summary | `./scripts/eval_all.sh` | ~2 h |
-| 4. publish to the Hub | `python scripts/push_hub.py --datasets --models` | network bound |
+| 4. head-only ablation, stacking continued to 30k steps, re-evaluation | `./scripts/finish_all.sh` | ~4 h |
+| 5. publish to the Hub | `python scripts/push_hub.py --datasets --models` | network bound |
+
+> [!NOTE]
+> Don't run training while datasets are generating on the same GPU: the combination stalled every job for hours
+> on a 12 GB laptop GPU. Also keep the machine from suspending (e.g. `systemd-inhibit`): a suspend hung the
+> LeRobot data-loader workers of a running training.
 
 Everything is seeded: episode `k` of a dataset is fully determined by its seed (task sampling, domain randomisation,
 camera noise, expert timing). The test split is the last 10 episodes; evaluation recreates exactly those scenes.
@@ -125,7 +133,82 @@ Expert success rates (50 seeds each): DK-1 stack / lift / insert 100 / 100 / 100
 ## Results
 
 <!-- RESULTS -->
-_Filled in by `scripts/summarize_results.py` (see `docs/results.md`)._
+All numbers: closed-loop success in simulation on the 10 held-out test scenes of each dataset (common stage),
+embomask running online in the loop. *In-embodiment* = executed on the robot the policy was trained on;
+*zero-shot* = executed on the other robot, never seen in training. Small samples (10 scenes per cell): treat
+differences of ±20 % as noise.
+
+| task | trained on | in-embodiment | zero-shot on other robot |
+|---|---|---|---|
+| Stack cubes | DK-1 | 0% (0/10) on DK-1 | 0% (0/10) on SO-101 |
+| Stack cubes | SO-101 | 10% (1/10) on SO-101 | 0% (0/10) on DK-1 |
+| Bar lift | DK-1 | 70% (7/10) on DK-1 | 0% (0/10) on SO-101 |
+| Bar lift | SO-101 | 50% (5/10) on SO-101 | 40% (4/10) on DK-1 |
+| Peg insertion | DK-1 | 10% (1/10) on DK-1 | 0% (0/10) on SO-101 |
+| Peg insertion | SO-101 | 0% (0/10) on SO-101 | 0% (0/10) on DK-1 |
+| **mean** | | **23%** | **7%** |
+
+**Ablation, bar lift: all 3 cameras vs head camera only** (success, in-embodiment / zero-shot):
+
+| trained on | cameras | in-embodiment | zero-shot |
+|---|---|---|---|
+| DK-1 | head + 2 wrists | 70% | 0% |
+| DK-1 | head only | 80% | 30% |
+| SO-101 | head + 2 wrists | 50% | 40% |
+| SO-101 | head only | 60% | 40% |
+
+
+**Stage-wise progress** (share of test scenes in which a stage was reached; in → zero-shot):
+
+| task | trained on | stage | in-embodiment | zero-shot |
+|---|---|---|---|---|
+| Stack cubes | DK-1 | A_lifted | 60% | 0% |
+| Stack cubes | DK-1 | B_lifted | 30% | 0% |
+| Stack cubes | DK-1 | A_at_spot | 10% | 0% |
+| Stack cubes | DK-1 | success | 0% | 0% |
+| Stack cubes | SO-101 | A_lifted | 60% | 0% |
+| Stack cubes | SO-101 | B_lifted | 20% | 0% |
+| Stack cubes | SO-101 | A_at_spot | 30% | 0% |
+| Stack cubes | SO-101 | success | 10% | 0% |
+| Bar lift | DK-1 | lifted_2cm | 70% | 0% |
+| Bar lift | DK-1 | lifted_4cm | 70% | 0% |
+| Bar lift | DK-1 | success | 70% | 0% |
+| Bar lift | SO-101 | lifted_2cm | 80% | 60% |
+| Bar lift | SO-101 | lifted_4cm | 70% | 40% |
+| Bar lift | SO-101 | success | 50% | 40% |
+| Peg insertion | DK-1 | socket_lifted | 20% | 10% |
+| Peg insertion | DK-1 | peg_lifted | 40% | 10% |
+| Peg insertion | DK-1 | tip_at_mouth | 10% | 0% |
+| Peg insertion | DK-1 | success | 10% | 0% |
+| Peg insertion | SO-101 | socket_lifted | 40% | 0% |
+| Peg insertion | SO-101 | peg_lifted | 40% | 0% |
+| Peg insertion | SO-101 | tip_at_mouth | 10% | 0% |
+| Peg insertion | SO-101 | success | 0% | 0% |
+
+
+Median per-step latency in the eval loop (embomask + ACT, 3 cameras): 63 ms (embomask 58 ms, ACT 5.6 ms).
+
+
+**What the numbers say**
+
+- **Transfer works where the policy works.** Bar lift is the only task where the policies are competent
+  in-embodiment (50–70 %). There, the SO-101-trained policy keeps most of its performance zero-shot on DK-1
+  (40 % vs 50 %). The DK-1-trained policy does not transfer (0 %): on SO-101 it hovers above the bar and never
+  commits to the grasp, although every commanded pose is reachable (IK error ≈ 0 mm).
+- **The remaining leak is the wrist cameras.** embomask removes the robot from the images, but it cannot change
+  *where the wrist cameras are*. On DK-1 the wrist camera sits far behind the TCP (small virtual gripper, palm
+  visible); on SO-101 it sits right at the jaws (large fingers, palm out of view). The head-camera-only ablation
+  raises DK-1→SO-101 zero-shot from 0 % to 30 % (mean zero-shot 20 % → 35 %) without hurting in-embodiment
+  success (60 % → 70 %). Next step: mount the wrist cameras at the same pose relative to the TCP on every robot
+  (a "canonical mount"), or re-render wrist views to a canonical viewpoint.
+- **Stacking and peg insertion are limited by policy precision, not by transfer.** With 50 demos and 15–30k
+  training steps, ACT learns the full task structure (traced rollouts show pick → place → hand-over of roles) but
+  misses by 1–5 cm, so full success is rare even in-embodiment. Stage-wise metrics still show more progress
+  in-embodiment than zero-shot. More demos and longer training are the obvious levers.
+
+![rollout](docs/sim_rollout.jpg)
+
+_Above: a DK-1 bar-lift rollout, raw cameras (top) and the embodiment-free policy input (bottom)._
 <!-- /RESULTS -->
 
 ## Running on a real robot
@@ -156,7 +239,7 @@ python scripts/run_real.py --policy muacha/robotum-act-dk1-stack-cubes --calib m
 ```
 
 Measured on the real RoboTUM DK-1 recording (3 cameras, 640×480), full pipeline embomask + ACT + IK:
-**12.3 Hz at p95** (14 Hz median); embomask ≈ 57 ms, ACT ≈ 5 ms.
+**12.1 Hz at p95** (13.6 Hz median); embomask ≈ 58 ms (FK prior 15, fill 17, overlay 23), ACT ≈ 5 ms.
 
 ![real](docs/real_dryrun.jpg)
 
@@ -203,7 +286,7 @@ docs/                        result figures, real-rig calibration, notes
 - embomask v0 uses a dilated FK prior and a non-learned fill: robot **shadows remain**, and the fill smears near held
   objects. Planned: a learned mask refinement (prior + RGB) and learned inpainting, trained on the GT sidecar.
 - Wrist cameras differ between robots in their pose relative to the TCP. This leaks embodiment through the wrist
-  views, and is one reason zero-shot transfer is harder than in-embodiment execution.
+  views and is the main measured cause of failed zero-shot transfer (see the ablation).
 - SO-101 has 5 DOF; some canonical orientations commanded by a DK-1-trained policy are unreachable and are
   approximated by its IK (position-prioritised).
 - On the real DK-1 rig the wrist-camera mount in the URDF is off by 10–20 px, so real fingertips can stick out of
