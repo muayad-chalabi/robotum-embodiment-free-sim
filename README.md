@@ -16,6 +16,7 @@ the robot-specific wrist-camera mount: a head-camera-only ablation raises DK-1�
 | Datasets (HF, public) | `muacha/robotum-sim-{dk1,so101}-{stack-cubes,bar-lift,peg-insertion}` — 60 episodes each (50 train / 10 test) |
 | Models (HF, public) | `muacha/robotum-act-{dk1,so101}-{stack-cubes,bar-lift,peg-insertion}` (stacking: 30k steps, others 15k) |
 | Inference | `scripts/run_real.py` — embomask + ACT + IK at ≥ 10 Hz with 3 cameras (RTX A3000 laptop GPU) |
+| Research notes | [robotum-vault](https://github.com/muayad-chalabi/robotum-vault): plan, lessons learned, [transfer steps and future work](https://github.com/muayad-chalabi/robotum-vault/blob/main/Embodiment-Free%20Sim/Cross-Embodiment%20Transfer.md) |
 
 <p align="center"><img src="docs/results.png" alt="initial results" width="900"></p>
 <p align="center"><b>Initial results.</b></p>
