@@ -17,7 +17,16 @@ the robot-specific wrist-camera mount: a head-camera-only ablation raises DK-1�
 | Models (HF, public) | `muacha/robotum-act-{dk1,so101}-{stack-cubes,bar-lift,peg-insertion}` (stacking: 30k steps, others 15k) |
 | Inference | `scripts/run_real.py` — embomask + ACT + IK at ≥ 10 Hz with 3 cameras (RTX A3000 laptop GPU) |
 
-![results](docs/results.png)
+<p align="center"><img src="docs/results.png" alt="initial results" width="900"></p>
+<p align="center"><b>Initial results.</b></p>
+
+*Conditions:*
+- **Setting:** closed-loop **simulation** in MuJoCo on the shared *common stage* (identical table, head camera, fisheye lenses, objects and workspace for both robots; only the arms differ).
+- **Policies:** LeRobot ACT (chunk 50, 25 actions executed per query, batch 16), one policy per task and robot. Trained on the **50 training episodes** of the scripted-expert dataset: 15k steps for bar lift and peg insertion, 30k for stacking.
+- **Inputs:** 3 embodiment-free camera streams from embomask v0 (head + 2 wrists, 320×240) and the canonical 20-D TCP state. **Outputs:** canonical TCP actions, executed through each robot's own IK.
+- **Test scenes:** each bar is the success rate over the **10 held-out test scenes** of the target robot's dataset, recreated exactly (same seeds, domain randomisation and camera noise). embomask runs online in the loop.
+- **Bars:** *in-embodiment* = executed on the training robot; *zero-shot* = executed on the other robot, never seen in training. No fine-tuning, no real-robot data.
+- **Caveat:** with 10 scenes per bar, differences of about ±20 % are within noise. Stage-wise metrics and a head-camera-only ablation are in [Results](#results).
 
 ---
 
